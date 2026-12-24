@@ -1,0 +1,26 @@
+# Render Blueprint: one free web service in Frankfurt. The database is a free one at Neon, also in Frankfurt.
+#
+# One instance only: receipts are read one at a time, and the demo company lives in one process.
+services:
+  - type: web
+    name: masroof-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL # Neon, the direct address and not the one with "-pooler"
+        sync: false
+      - key: WEB_ORIGINS # the address of the app, for example https://masroof.vercel.app
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO
+        value: "true"
+      - key: STORAGE # the disk of a free service is emptied with every restart
+        value: database
+      - key: DATABASE_POOL_SIZE
+        value: "5"
+      - key: TRUSTED_PROXIES # Render's proxy, and the host of the app in front of it
+        value: "2"

@@ -1,0 +1,11 @@
+*
+!gradlew
+!gradle
+!*.gradle.kts
+!gradle.properties
+!core/build.gradle.kts
+!core/src/main
+!service/build.gradle.kts
+!service/src/main
+!devdb/build.gradle.kts
+!scripts/UnpackTesseract.java

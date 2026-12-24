@@ -1,0 +1,14 @@
+/.gradle/
+/.kotlin/
+/build/
+/core/build/
+/service/build/
+/devdb/build/
+/.pgdata/
+/.files/
+/.env
+/.idea/
+/.vscode/
+*.iml
+*.log
+.DS_Store

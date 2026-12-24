@@ -1,0 +1,11 @@
+# npx @redocly/cli@2.98.0 lint
+apis:
+  masroof:
+    root: service/src/main/resources/openapi/openapi.yaml
+extends: [recommended-strict]
+telemetry: "off"
+rules:
+  no-invalid-schema-examples: error
+  no-invalid-media-type-examples: error
+  # Every operation answers its problems with `default`, in one shape; x-problems says which ones belong to it.
+  operation-4xx-response: off
