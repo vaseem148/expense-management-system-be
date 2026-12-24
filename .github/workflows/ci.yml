@@ -39,7 +39,30 @@ jobs:
       # Keeps the libraries for the next run and refuses a Gradle wrapper that is not the real one.
       - uses: gradle/actions/setup-gradle@v6
       - name: Format, compiler, tests, contract
-        run: bash scripts/check.sh
+        shell: bash
+        run: bash scripts/check.sh 2>&1 | tee "$RUNNER_TEMP/check.log"
+      # Written on the page of the run, where everybody can read it without opening the log.
+      - name: What failed
+        if: failure()
+        shell: python
+        run: |
+          import glob, os, xml.etree.ElementTree as tree
+
+          def say(title, text):
+              title = title.replace("%", "%25").replace(":", "%3A").replace(",", "%2C").replace("\n", " ")
+              print(f"::error title={title}::" + text[:1500].replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+
+          failed = [
+              (case.get("classname").split(".")[-1], case.get("name"), (what.get("message") or "") + "\n" + (what.text or ""))
+              for file in glob.glob("*/build/test-results/test/*.xml")
+              for case in tree.parse(file).iter("testcase")
+              for what in case.findall("failure")
+          ]
+          for where, name, text in failed:
+              say(f"{where}: {name}", text)
+          if not failed:
+              log = open(os.path.join(os.environ["RUNNER_TEMP"], "check.log"), encoding="utf-8").read()
+              say("The end of the log", "\n".join(log.splitlines()[-25:]))
       - name: What the tests said
         if: failure()
         uses: actions/upload-artifact@v7
