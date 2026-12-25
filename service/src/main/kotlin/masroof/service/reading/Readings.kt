@@ -18,6 +18,7 @@ import masroof.service.api.Reading
 import masroof.service.api.ReadingEngine
 import masroof.service.api.ReadingFallback
 import masroof.service.api.ReadingOutcome
+import masroof.service.api.SampleId
 import masroof.service.db.CompanyTable
 import masroof.service.db.ExpenseTable
 import masroof.service.db.ReceiptTable
@@ -72,6 +73,17 @@ class Readings(
             }
         val fallback = (first as? ClaudeReader.Outcome.Fallback)?.why
         return readingOf(fields, engine, fallback, category, began.elapsedNow().inWholeMilliseconds.toInt())
+    }
+
+    /**
+     * The first picture takes several times as long as every other one: Tesseract and its models have to be loaded, and Java has never run
+     * the code. So the server reads a sample for itself before somebody waits for it. With Claude in front our own reader is only the reserve.
+     */
+    suspend fun warmUp() {
+        if (claude != null) return
+        val today = Dubai.today(clock)
+        val sample = files.sample(SampleId.client_lunch, today)
+        oneAtATime.withLock { withContext(Dispatchers.Default) { own.read(sample.type, sample.large, ReaderHints(today)) } }
     }
 
     override fun close() {

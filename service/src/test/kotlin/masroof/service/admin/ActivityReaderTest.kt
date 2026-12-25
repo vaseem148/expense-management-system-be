@@ -27,7 +27,6 @@ import masroof.service.colleagueOfAll
 import masroof.service.db.COMPANY_WORLD
 import masroof.service.db.PersonTable
 import masroof.service.deleted
-import masroof.service.emptyWorlds
 import masroof.service.paid
 import masroof.service.service
 import masroof.service.spent
@@ -60,7 +59,7 @@ class ActivityReaderTest :
     StringSpec({
         "each filter keeps what it says" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     val karim = meera.colleague(Role.employee)
                     told(ActivityKind.claim_submitted, "claim", "2026-12-20T08:00:00Z", by = karim.id, owner = karim.id)
@@ -94,7 +93,7 @@ class ActivityReaderTest :
 
         "what somebody has only captured is not told, and a link leads only where one may go" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     val karim = meera.colleague(Role.employee)
                     val draft = spent(karim.id, aed("10.00"), paidWith = PaidWith.own_money)
@@ -136,7 +135,7 @@ class ActivityReaderTest :
 
         "the company that all see is told to everybody" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     told(ActivityKind.claim_approved, "shared", by = colleagueOfAll(Role.manager))
                     visitor(Role.finance).about("") shouldContainExactly listOf("shared")
                     visitor(Role.admin).about("") shouldContainExactly listOf("shared")

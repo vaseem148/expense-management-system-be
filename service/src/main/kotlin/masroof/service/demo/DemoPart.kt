@@ -17,8 +17,10 @@ val demoPart =
                 single { DemoCompany(get(), get()) }
                 single { Bell(get(), get()) }
                 single<ClaimWatch> { get<Bell>() }
-                single<WorldMaker> { VisitorWorlds() }
+                single<WorldMaker> { VisitorWorlds(get()) }
                 single { Colleagues(get(), get(), get(), get()) }
+                single { VisitorLife(get(), get(), get(), get(), get()) }
+                single { VisitEnds(get(), get()) }
             },
         jobs = { koin ->
             if (koin.get<Config>().demo) {
@@ -36,6 +38,10 @@ val demoPart =
                 on(Bell.CLAIM) { store.write { colleagues.lookAt(this, Bell.about(it)) } }
                 on(Bell.PAY) { store.write { colleagues.pay(this, Bell.about(it)) } }
                 on(Bell.PAID) { store.write { colleagues.paid(this, Bell.about(it)) } }
+                val life = koin.get<VisitorLife>()
+                on(Bell.SCENE) { store.write { life.play(this, Bell.about(it), Bell.scene(it)) } }
+                val ends = koin.get<VisitEnds>()
+                regularly("visits-end", every = 1.hours) { ends.forgetAll() }
             }
         },
     )

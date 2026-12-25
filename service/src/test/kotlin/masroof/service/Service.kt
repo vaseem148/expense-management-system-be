@@ -74,20 +74,20 @@ class Reply(
 /**
  * The whole service for one test: `service(store) { val karim = visitor(Role.employee); karim.get("/claims").status shouldBe 200 }`.
  * Nothing runs in the background; `jobs.runDue()` does what is waiting. A visitor has three colleagues and nothing else; `worlds = VisitorWorlds()`
- * gives them everything that the demo gives.
+ * gives them everything that the demo gives, and `worlds = null` lets things go on in it as well.
  */
 fun service(
     store: Store,
     clock: TestClock = TestClock(),
     settings: Map<String, String> = emptyMap(),
     replacements: Module = module {},
-    worlds: WorldMaker = PlainWorld(),
+    worlds: WorldMaker? = PlainWorld(),
     test: suspend ServiceScope.() -> Unit,
 ) = testApplication {
     val forTests = mapOf("APP_ENV" to "test", "COOKIE_SECURE" to "false", "TRUSTED_PROXIES" to "1", "STORAGE" to "database")
     val config = (Config.read(forTests + settings) as ConfigResult.Ready).config
     var koin: Koin? = null
-    val instead = module { single<WorldMaker> { worlds } }.apply { includes(replacements) }
+    val instead = if (worlds == null) replacements else module { single<WorldMaker> { worlds } }.apply { includes(replacements) }
     application { koin = masroof(config, store, clock, background = false, replacements = instead) }
     startApplication()
     ServiceScope(createClient { followRedirects = false }, store, clock, koin!!).test()

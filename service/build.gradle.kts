@@ -19,8 +19,8 @@ dependencies {
     implementation(libs.pdfbox)
     implementation(libs.metadata.extractor)
     implementation(libs.tesseract)
-    // The program itself lies in these: for the servers and GitHub (Linux) and for this computer (Windows), 19 MB together.
-    for (platform in listOf("linux-x86_64", "windows-x86_64")) {
+    // The program itself lies in these, a few MB each: Linux for the servers and GitHub, the others for whoever starts it at home.
+    for (platform in listOf("linux-x86_64", "windows-x86_64", "macosx-arm64", "macosx-x86_64")) {
         for (library in listOf(libs.tesseract, libs.leptonica, libs.javacpp)) {
             runtimeOnly(library) { artifact { classifier = platform } }
         }

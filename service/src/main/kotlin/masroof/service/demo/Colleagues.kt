@@ -50,28 +50,24 @@ class Colleagues(
     private val bell: Bell,
     private val clock: Clock,
 ) {
-    /** Does what is due with this claim now. It was written down a while ago: the claim can have moved on or be gone in the meantime. */
+    /**
+     * Does what is due with this claim now. It was written down a while ago: the claim can have moved on or be gone in the meantime.
+     *
+     * @return false when it is not the turn of a colleague.
+     */
     fun lookAt(
         tx: JdbcTransaction,
         claimId: Uuid,
-    ) {
-        val desk = Desks.of(tx, ClaimRows.row(claimId)?.get(ClaimTable.worldId) ?: return)
-        val claim = ClaimRows.row(claimId) ?: return
+    ): Boolean {
+        val desk = Desks.of(tx, ClaimRows.row(claimId)?.get(ClaimTable.worldId) ?: return false)
+        val claim = ClaimRows.row(claimId) ?: return false
         when (claim[ClaimTable.state]) {
-            ClaimState.submitted, ClaimState.finance_review -> {
-                desk.whoDecides(tx, claim)?.let { decide(tx, it, claim) }
-            }
-
-            ClaimState.changes_requested -> {
-                desk.colleague(claim[ClaimTable.ownerId])?.let { answer(tx, it, claim) }
-            }
-
-            ClaimState.approved -> {
-                bell.payLater(claim[ClaimTable.worldId])
-            }
-
-            else -> {}
+            ClaimState.submitted, ClaimState.finance_review -> decide(tx, desk.whoDecides(tx, claim) ?: return false, claim)
+            ClaimState.changes_requested -> answer(tx, desk.colleague(claim[ClaimTable.ownerId]) ?: return false, claim)
+            ClaimState.approved -> bell.payLater(claim[ClaimTable.worldId])
+            else -> return false
         }
+        return true
     }
 
     /** One with a warning comes back once with a short question and goes through the second time. */
@@ -165,7 +161,9 @@ internal class Desks private constructor(
     val people: List<Sight>,
     private val visitors: Set<Uuid>,
 ) {
-    private fun isVisitor(personId: Uuid): Boolean = personId in visitors
+    val visitor: Sight? get() = people.firstOrNull { isVisitor(it.personId) }
+
+    fun isVisitor(personId: Uuid): Boolean = personId in visitors
 
     /** This person, if it is not a visitor. */
     fun colleague(personId: Uuid): Sight? = people.firstOrNull { it.personId == personId && !isVisitor(personId) }

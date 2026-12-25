@@ -29,6 +29,7 @@ import io.ktor.server.request.header
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveChannel
+import io.ktor.server.request.uri
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
@@ -101,6 +102,8 @@ fun Application.installAnswers() {
 class Ground(
     val sessions: Sessions,
     val idempotency: Idempotency,
+    val known: KnownAnswers,
+    val rush: Rush,
     val trustedProxies: Int,
 )
 
@@ -114,7 +117,19 @@ fun Route.serve(
         route(operation.path, operation.method) {
             handle {
                 val request = call.checked(operation, ground)
-                if (handler != null) call.send(request.handler()) else call.sendExample(operation)
+                when {
+                    handler == null -> {
+                        call.sendExample(operation)
+                    }
+
+                    operation.method == HttpMethod.Get && operation.access is Access.SignedIn -> {
+                        call.respondIfNew(request, ground.known, handler)
+                    }
+
+                    else -> {
+                        call.send(request.handler())
+                    }
+                }
             }
         }
     }
@@ -124,7 +139,13 @@ private suspend fun RoutingCall.checked(
     operation: Operation,
     ground: Ground,
 ): Request {
+    val address = clientAddress(ground.trustedProxies)
+    ground.rush.count("address $address", Rush.REQUESTS_OF_AN_ADDRESS)
     val caller = callerOf(operation, ground.sessions)
+    if (caller != null) {
+        ground.rush.count("person ${caller.id}", Rush.REQUESTS_OF_A_PERSON)
+        if (operation.method != HttpMethod.Get) ground.rush.count("changes ${caller.id}", Rush.CHANGES_OF_A_PERSON)
+    }
     val inPath = pathParameters.entries().associate { (name, values) -> name to values.first() }
     val query = request.queryParameters.entries()
     val problems =
@@ -145,7 +166,7 @@ private suspend fun RoutingCall.checked(
     return Request(
         call = this,
         operation = operation,
-        address = clientAddress(ground.trustedProxies),
+        address = address,
         signedIn = caller,
         inPath = inPath,
         inQuery = query.associate { (name, values) -> name to values.first() },
@@ -198,6 +219,24 @@ private fun parsed(bytes: ByteArray): JsonElement =
         refuse(ProblemCode.bad_request)
     }
 
+/** The same question again, and nothing has been written since the answer: then nobody works it out a second time. */
+private suspend fun RoutingCall.respondIfNew(
+    asked: Request,
+    known: KnownAnswers,
+    handler: Handler,
+) {
+    val address = request.uri
+    known.stillGood(asked.caller, address, tagsOfClient())?.let { tag ->
+        response.header(HttpHeaders.ETag, tag)
+        response.header(HttpHeaders.CacheControl, ASK_AGAIN)
+        return respond(HttpStatusCode.NotModified)
+    }
+    send(asked.handler())
+    // What a browser may keep without asking is asked for once; to remember it here is of no use.
+    val sent = response.headers[HttpHeaders.ETag]
+    if (sent != null && response.headers[HttpHeaders.CacheControl] == ASK_AGAIN) known.keep(asked.caller, address, sent)
+}
+
 private suspend fun ApplicationCall.send(answer: Answer) {
     when (answer) {
         is Answer.Empty -> {
@@ -207,7 +246,7 @@ private suspend fun ApplicationCall.send(answer: Answer) {
         is Answer.Json -> {
             val bytes = answer.text.encodeToByteArray()
             if (request.httpMethod == HttpMethod.Get && answer.status == HttpStatusCode.OK) {
-                if (isKnown(bytes, "private, no-cache")) return respond(HttpStatusCode.NotModified)
+                if (isKnown(bytes, ASK_AGAIN)) return respond(HttpStatusCode.NotModified)
             } else {
                 response.header(HttpHeaders.CacheControl, "no-store")
             }
@@ -215,7 +254,7 @@ private suspend fun ApplicationCall.send(answer: Answer) {
         }
 
         is Answer.File -> {
-            val kept = answer.keepFor?.let { "private, max-age=${it.inWholeSeconds}, immutable" } ?: "private, no-cache"
+            val kept = answer.keepFor?.let { "private, max-age=${it.inWholeSeconds}, immutable" } ?: ASK_AGAIN
             if (isKnown(answer.bytes, kept)) return respond(HttpStatusCode.NotModified)
             answer.name?.let { name ->
                 val disposition = ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, name)
@@ -238,12 +277,16 @@ private fun ApplicationCall.isKnown(
     val tag = "W/\"${Base64.getUrlEncoder().withoutPadding().encodeToString(hash)}\""
     response.header(HttpHeaders.ETag, tag)
     response.header(HttpHeaders.CacheControl, caching)
-    return request
+    return tag in tagsOfClient()
+}
+
+private fun ApplicationCall.tagsOfClient(): List<String> =
+    request
         .header(HttpHeaders.IfNoneMatch)
         .orEmpty()
         .split(",")
-        .any { it.trim() == tag }
-}
+        .map(String::trim)
+        .filter(String::isNotEmpty)
 
 private suspend fun ApplicationCall.send(problem: ProblemException) {
     attributes.put(PROBLEM_SENT, Unit)
@@ -303,4 +346,5 @@ private const val LARGEST_JSON = 262_144L
 private const val SMALLEST_COMPRESSED = 1_024L
 private const val LONGEST_ADDRESS = 60
 private const val TAG_BYTES = 12
+private const val ASK_AGAIN = "private, no-cache"
 private const val CAUSES = 10

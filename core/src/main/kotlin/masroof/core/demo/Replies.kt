@@ -59,6 +59,9 @@ object Replies {
     /** When the rules have stopped the claim after it was handed in. */
     const val STOPPED = "The rules stop one line now. Please look at the one that is marked."
 
+    /** When a colleague hands in something about which the rules have a warning. */
+    const val REASON = "Agreed with the head of the project before."
+
     /** The answer to a question that the visitor has asked: it has to fit to all of them. */
     const val ANSWER = "Thank you for asking. I have checked it against the receipt, it is right as it stands."
 }

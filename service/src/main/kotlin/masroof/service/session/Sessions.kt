@@ -2,6 +2,7 @@ package masroof.service.session
 
 import masroof.service.api.Client
 import masroof.service.api.ProblemCode
+import masroof.service.db.CurrentSnapshot
 import masroof.service.db.PersonTable
 import masroof.service.db.RefreshTokenTable
 import masroof.service.db.SessionTable
@@ -148,8 +149,14 @@ class Sessions(
                 SessionTable
                     .join(PersonTable, JoinType.INNER, SessionTable.personId, PersonTable.id)
                     .join(WorldTable, JoinType.INNER, PersonTable.worldId, WorldTable.id)
-                    .select(PersonTable.id, PersonTable.worldId, PersonTable.role, PersonTable.departmentId, SessionTable.id)
-                    .where {
+                    .select(
+                        PersonTable.id,
+                        PersonTable.worldId,
+                        PersonTable.role,
+                        PersonTable.departmentId,
+                        SessionTable.id,
+                        CurrentSnapshot,
+                    ).where {
                         (SessionTable.id eq content.sessionId) and (PersonTable.id eq content.personId) and
                             isAlive(clock.now())
                     }.singleOrNull()
@@ -164,6 +171,7 @@ class Sessions(
             role = this[PersonTable.role],
             departmentId = this[PersonTable.departmentId],
             sessionId = this[SessionTable.id],
+            snapshot = this[CurrentSnapshot],
         )
 
     private fun isAlive(now: Instant) =

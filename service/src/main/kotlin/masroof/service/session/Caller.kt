@@ -13,6 +13,8 @@ data class Caller(
     val role: Role,
     val departmentId: Uuid,
     val sessionId: Uuid,
+    /** What the database had seen when it was asked who this is: equal snapshots see equal data. For KnownAnswers. */
+    val snapshot: String = "",
 ) {
     /** What one may read: `where { SomeTable.worldId inList caller.worlds }`. */
     val worlds: List<Uuid> = listOf(COMPANY_WORLD, worldId).distinct()

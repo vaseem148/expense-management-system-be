@@ -228,7 +228,11 @@ class ExpenseTest :
                 pages.map { it.items.size } shouldContainExactly listOf(2, 2, 1)
                 pages.map { it.total }.toSet() shouldBe setOf(5)
                 pages.flatMap { it.items }.map { it.id } shouldContainExactlyInAnyOrder saved
-                karim.list("page=4&limit=2").items.shouldBeEmpty()
+                karim.list("page=4&limit=2").let {
+                    it.items.shouldBeEmpty()
+                    it.total shouldBe 5
+                }
+                karim.list("q=nowhere").total shouldBe 0
             }
         }
 

@@ -18,8 +18,10 @@ import masroof.service.expense.expensePart
 import masroof.service.home.homePart
 import masroof.service.http.Ground
 import masroof.service.http.Idempotency
+import masroof.service.http.KnownAnswers
 import masroof.service.http.Limits
 import masroof.service.http.Operations
+import masroof.service.http.Rush
 import masroof.service.http.docs
 import masroof.service.http.installAnswers
 import masroof.service.http.serve
@@ -103,7 +105,7 @@ fun Application.masroof(
     installAnswers()
     routing {
         route("/api") {
-            serve(operations, Ground(koin.get(), koin.get(), config.trustedProxies))
+            serve(operations, Ground(koin.get(), koin.get(), koin.get(), koin.get(), config.trustedProxies))
             docs(koin.get())
         }
     }
@@ -128,6 +130,8 @@ private fun ground(
         single { Operations(get()) }
         single { Limits(get(), get()) }
         single { Idempotency(get(), get()) }
+        single { KnownAnswers(get()) }
+        single { Rush(get()) }
         single { Jobs(get(), get()) }
     }
 

@@ -16,8 +16,10 @@ import masroof.service.db.containsWords
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
@@ -53,15 +55,24 @@ internal object ExpenseList {
         page: Int,
         limit: Int,
     ): Page<ExpenseSummary> {
-        val matching = ExpenseRows.everything.select(ExpenseTable.id).where { conditions(viewer, filter) }
-        val total = matching.copy().count().toInt()
-        val ids =
-            matching
+        val wanted = conditions(viewer, filter)
+        // The number of all comes along with the page: a search through the whole company reads every line, and once is enough.
+        val all = ExpenseTable.id.count().over()
+        val rows =
+            ExpenseRows.everything
+                .select(ExpenseTable.id, all)
+                .where { wanted }
                 .orderBy(*order(filter.sort))
                 .limit(limit)
                 .offset((page - 1L) * limit)
-                .ids()
-        return Page(ExpenseRows.summaries(tx, ids), page, limit, total)
+                .map { it[ExpenseTable.id] to it[all] }
+        // Behind the last page there is no line that could carry the number.
+        val total =
+            rows.firstOrNull()?.second ?: ExpenseRows.everything
+                .select(ExpenseTable.id)
+                .where { wanted }
+                .count()
+        return Page(ExpenseRows.summaries(tx, rows.map { it.first }), page, limit, total.toInt())
     }
 
     private fun conditions(
@@ -70,6 +81,8 @@ internal object ExpenseList {
     ): Op<Boolean> =
         listOfNotNull(
             viewer.expensesOf(filter.scope),
+            // Says nothing new, an expense lies in the world of its claim; but it leads past the expenses of all the other visitors.
+            (ExpenseTable.worldId inList viewer.worlds).takeIf { filter.scope != SpendingScope.mine },
             filter.claimed?.let { if (it) ExpenseTable.claimId.isNotNull() else ExpenseTable.claimId.isNull() },
             filter.claimState?.let { ClaimTable.state eq it },
             filter.categoryId?.let { ExpenseTable.categoryId eq it },

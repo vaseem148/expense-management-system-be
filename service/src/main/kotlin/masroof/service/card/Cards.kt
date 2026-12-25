@@ -28,6 +28,7 @@ import masroof.service.db.ExpenseTable
 import masroof.service.db.MatchCandidateTable
 import masroof.service.db.PersonTable
 import masroof.service.db.containsWords
+import masroof.service.db.ownFirst
 import masroof.service.expense.ExpenseRows
 import masroof.service.http.refuse
 import masroof.service.session.Caller
@@ -110,9 +111,12 @@ class Cards(
         val scope = viewer.holdersIn(filter.scope)
         val matching = payments.select(CardTransactionTable.id).where { scope and conditions(viewer, filter) }
         val total = matching.copy().count().toInt()
+        val isToDo = filter.state == TransactionState.open || filter.suggested != null
+        val toDo = listOf(ownFirst(CardTransactionTable.worldId, viewer.worldId)).filter { isToDo }
+        val newestFirst = listOf(CardTransactionTable.happenedOn to SortOrder.DESC, CardTransactionTable.id to SortOrder.DESC)
         val ids =
             matching
-                .orderBy(CardTransactionTable.happenedOn to SortOrder.DESC, CardTransactionTable.id to SortOrder.DESC)
+                .orderBy(*(toDo + newestFirst).toTypedArray())
                 .limit(limit)
                 .offset((page - 1L) * limit)
                 .map { it[CardTransactionTable.id] }

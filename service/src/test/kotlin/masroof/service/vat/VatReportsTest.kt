@@ -34,7 +34,6 @@ import masroof.service.api.VatReport
 import masroof.service.claimed
 import masroof.service.colleagueOfAll
 import masroof.service.db.ExpenseTable
-import masroof.service.emptyWorlds
 import masroof.service.receipt
 import masroof.service.service
 import masroof.service.spent
@@ -83,7 +82,7 @@ class VatReportsTest :
     StringSpec({
         "the sums are the sums of the lines, whatever is asked for" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val dice = Random(7)
                     val meera = visitor(Role.finance)
                     val karim = meera.colleague(Role.employee)
@@ -170,9 +169,27 @@ class VatReportsTest :
             }
         }
 
+        "what somebody can decide about comes first among the lines that wait for it, and only there" {
+            TestDatabase.create().use { store ->
+                service(store) {
+                    val meera = visitor(Role.finance)
+                    val sara = colleagueOfAll()
+                    val own = meera.colleague(Role.employee).id
+                    val old = line(own, "210.00", "10.00", VatStatus.review, on = "2026-10-05", kind = Kind.phone).id
+                    val shared = line(sara, "105.00", "5.00", VatStatus.review, on = "2026-12-01", kind = Kind.phone).id
+                    val new = line(own, "105.00", "5.00", VatStatus.review, on = "2026-11-05", kind = Kind.phone).id
+                    meera.quarter(query = "status=review").items.map { it.expenseId } shouldContainExactly
+                        listOf(new, old, shared)
+                    meera.quarter(query = "status=review&limit=1&page=3").items.map { it.expenseId } shouldContainExactly
+                        listOf(shared)
+                    meera.quarter().items.map { it.expenseId } shouldContainExactly listOf(shared, new, old)
+                }
+            }
+        }
+
         "a line is approved, of this quarter, with VAT, and of the own company" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     val karim = meera.colleague(Role.employee).id
                     val hotel =
@@ -222,7 +239,7 @@ class VatReportsTest :
 
         "the file opens in Excel and runs nothing" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     val karim = meera.colleague(Role.employee).id
                     line(karim, "105.00", "5.00", VatStatus.recoverable, merchant = "=HYPERLINK(\"http://bad.example\",\"Open\")")
@@ -239,7 +256,7 @@ class VatReportsTest :
 
         "finance decides what the receipt leaves open, and nothing else" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     val karim = meera.colleague(Role.employee)
                     val invoice = Invoice(InvoiceKind.simplified, "A-77", "100482917300003", aed("5.00"))

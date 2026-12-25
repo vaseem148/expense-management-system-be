@@ -7,17 +7,21 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import masroof.core.expense.Role
+import masroof.core.receipt.ReaderHints
 import masroof.service.TestClock
 import masroof.service.TestDatabase
 import masroof.service.api.ReadingState
 import masroof.service.api.SampleId
 import masroof.service.api.SampleRequest
 import masroof.service.db.ReceiptTable
+import masroof.service.files.DatabaseFiles
+import masroof.service.files.FileType
 import masroof.service.reading.ReadingQueue.finish
 import masroof.service.reading.ReadingQueue.giveUp
 import masroof.service.reading.ReadingQueue.handBack
 import masroof.service.reading.ReadingQueue.nextTurnAt
 import masroof.service.reading.ReadingQueue.takeTurn
+import masroof.service.receipt.ReceiptFiles
 import masroof.service.service
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteAll
@@ -103,5 +107,27 @@ class ReadingQueueTest :
             val turn = store.write { takeTurn(clock.now()) }!!
             store.write { handBack(turn, clock.now()) } shouldBe true
             store.write { takeTurn(clock.now()) }?.run { receiptId to attempt } shouldBe (id to 1)
+        }
+
+        "where a reader cannot be loaded at all, receipts fail and the desk goes on" {
+            val ids = waiting(2)
+            val broken =
+                object : ClaudeReader {
+                    override suspend fun read(
+                        type: FileType,
+                        bytes: ByteArray,
+                        hints: ReaderHints,
+                    ): ClaudeReader.Outcome = throw NoClassDefFoundError("a library that is not there")
+                }
+            Ocr().use { ocr ->
+                val readings = Readings(store, ReceiptFiles(DatabaseFiles(store, clock)), OwnReader(ocr), broken, clock)
+                val desk = ReadingDesk(store, clock, readings)
+                repeat(2 * ReadingQueue.MOST_ATTEMPTS) {
+                    desk.readNext() shouldBe true
+                    clock.advance(1.minutes)
+                }
+                desk.readNext() shouldBe false
+            }
+            ids.map { stateOf(it) } shouldBe listOf(ReadingState.failed, ReadingState.failed)
         }
     })

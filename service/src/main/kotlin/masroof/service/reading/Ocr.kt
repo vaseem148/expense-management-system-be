@@ -25,7 +25,8 @@ class OcrFailed(
  * is read at a time.
  */
 class Ocr(
-    private val patience: Duration = 25.seconds,
+    /** For one look at one picture: half a second on a laptop, but a free server has only a tenth of a processor. */
+    private val patience: Duration = 60.seconds,
 ) : AutoCloseable {
     enum class Language(
         internal val model: String,

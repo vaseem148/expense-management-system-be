@@ -19,6 +19,7 @@ import masroof.service.db.ClaimTable
 import masroof.service.db.ExpenseTable
 import masroof.service.db.PersonTable
 import masroof.service.db.containsWords
+import masroof.service.db.ownFirst
 import masroof.service.expense.ExpenseRows
 import masroof.service.expense.Sight
 import masroof.service.session.Caller
@@ -81,9 +82,11 @@ class VatReports(
                     ExpenseTable.worldId,
                 ).where { isLine(viewer, quarter) and filter.condition() }
         val total = matching.copy().count().toInt()
+        val toDecide = listOf(ownFirst(ExpenseTable.worldId, viewer.worldId)).filter { filter.status == VatStatus.review }
+        val newestFirst = listOf(ExpenseTable.spentOn to SortOrder.DESC, ExpenseTable.id to SortOrder.DESC)
         val worlds =
             matching
-                .orderBy(ExpenseTable.spentOn to SortOrder.DESC, ExpenseTable.id to SortOrder.DESC)
+                .orderBy(*(toDecide + newestFirst).toTypedArray())
                 .limit(limit)
                 .offset((page - 1L) * limit)
                 .associate { it[ExpenseTable.id] to it[ExpenseTable.worldId] }

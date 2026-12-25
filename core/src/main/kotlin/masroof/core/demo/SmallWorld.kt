@@ -10,6 +10,7 @@ import masroof.core.claim.ClaimAction
 import masroof.core.claim.PaymentStep
 import masroof.core.expense.Grade
 import masroof.core.expense.Role
+import masroof.core.money.Money
 import masroof.core.money.sum
 import masroof.core.receipt.InvoiceKind
 import masroof.core.receipt.PaidHow
@@ -194,7 +195,8 @@ class SmallWorld(
                     me,
                     table(0),
                     at(6, 13, 12),
-                    menu(table(0), 0 to 2, 4 to 1, 8 to 2),
+                    // Not near to what USD 49.00 for the server comes to: the card page would offer this lunch for it.
+                    menu(table(0), 0 to 2, 4 to 2, 8 to 2),
                     units = 2,
                     attendees = "Rebecca Hall of Marsa Logistics",
                     purpose = "Review of the offer",
@@ -550,6 +552,15 @@ class SmallWorld(
             listOf(buy(me, Shops.fees[0], at(4, 10, 10), menu(Shops.fees[0], 0 to 1), purpose = "Renewal of the residence visa")),
             handedIn = at(1, 9, 5),
         )
+        // Nobody pays the own claim: this one waits for the administrator.
+        claim(
+            me,
+            "Exam in VAT",
+            listOf(
+                buy(me, Shops.training[0], at(13, 10, 5), menu(Shops.training[0], 2 to 1), purpose = "Agreed in the yearly talk"),
+            ),
+            handedIn = at(12, 9, 40),
+        ) { act(at(9, 10, 20), manager, ClaimAction.approve) }
     }
 
     private fun systems() {
@@ -570,7 +581,7 @@ class SmallWorld(
                 buy(
                     me,
                     Shops.equipment[0],
-                    at(5, 11, 0),
+                    at(4, 11, 0),
                     listOf(PrintedLine("Monitor 27 inch", 3_290_00, "شاشة 27 بوصة", 2)),
                     purpose = "For the project room",
                 ),
@@ -583,7 +594,7 @@ class SmallWorld(
                 ),
             ),
             handedIn = at(3, 10, 15),
-            reason = "The arms were ordered a day later, when the desks were measured.",
+            reason = "The arms were ordered in the afternoon, when the desks were measured.",
         )
         claim(
             me,
@@ -690,6 +701,130 @@ class SmallWorld(
         lines.flatMap { it.second }.forEach { it.keptIn = batch }
         return batch
     }
+
+    // ---------------------------------------------------------------- what comes later
+
+    /**
+     * A colleague was out on the last working day and hands in what it cost. The things take turns. [owner] is the colleague with the id that they have
+     * in this world: it is a later moment than the one at which the world was made.
+     */
+    fun errand(
+        step: Int,
+        role: Role,
+        owner: Uuid,
+    ): Errand {
+        val me =
+            with(
+                team.first { it.role == role },
+            ) { Member(number, name, jobTitle, team, grade, role, null, card, owner, managerId, cardId) }
+        // Another minute each time, so that nothing looks like the same purchase again.
+        val minute = step * 7 % 60
+        val (title, entries) =
+            when (step % 6) {
+                0 -> {
+                    "Visit in Jebel Ali" to
+                        listOf(
+                            buy(
+                                me,
+                                Shops.taxis[1],
+                                at(1, 9, minute),
+                                trip(71_50L + step),
+                                purpose = "To the client in Jebel Ali",
+                            ),
+                            buy(me, Shops.taxis[1], at(1, 15, minute), trip(74_00L + step), purpose = "Back to the office"),
+                        )
+                }
+
+                1 -> {
+                    "Offer for Siraj Energy" to
+                        listOf(
+                            buy(
+                                me,
+                                table(3),
+                                at(1, 13, minute),
+                                menu(table(3), 0 to 1, 1 to 1, 3 to 2),
+                                units = 2,
+                                attendees = "Hassan Al Ali of Siraj Energy",
+                                purpose = "Talked about the offer",
+                            ),
+                        )
+                }
+
+                2 -> {
+                    "Screens for the delivery room" to
+                        listOf(
+                            buy(
+                                me,
+                                Shops.equipment[0],
+                                at(1, 11, minute),
+                                menu(Shops.equipment[0], 1 to 4, 2 to 1),
+                                purpose = "For the four new places in the delivery room",
+                            ),
+                        )
+                }
+
+                3 -> {
+                    "Two sites on one day" to
+                        listOf(
+                            buy(me, Shops.parking[0], at(1, 10, minute), parking(3), purpose = "Visit at the client"),
+                            buy(me, Shops.parking[1], at(1, 17, minute), fuel(2), purpose = "Visit at the client on two sites"),
+                        )
+                }
+
+                4 -> {
+                    "Exam fee" to
+                        listOf(
+                            buy(
+                                me,
+                                Shops.training[0],
+                                at(1, 12, minute),
+                                menu(Shops.training[0], 2 to 1),
+                                purpose = "Agreed in the yearly talk",
+                            ),
+                        )
+                }
+
+                else -> {
+                    "Booklets for the workshop" to
+                        listOf(
+                            buy(
+                                me,
+                                Shops.office[1],
+                                at(1, 14, minute),
+                                menu(Shops.office[1], 0 to 6, 2 to 2),
+                                purpose = "Workshop with the client",
+                            ),
+                        )
+                }
+            }
+        return Errand(title, Ledger(ground, now, mapOf(me to entries)).expenses { null })
+    }
+
+    /** The card of the visitor was used a moment ago. */
+    fun swipe(step: Int): Swipe {
+        val (shop, amount) =
+            when (step % 5) {
+                0 -> Shops.parking[1] to 145_00L
+                1 -> Shops.taxis[1] to 58_50L
+                2 -> table(1) to 236_00L
+                3 -> Shops.office[2] to 82_00L
+                else -> table(4) to 91_00L
+            }
+        return Swipe(shop.bank, shop.country, Money.aed(amount + step), today)
+    }
+
+    class Errand(
+        val title: String,
+        val expenses: List<DemoExpense>,
+    )
+
+    /** `merchant`: as the bank writes it. */
+    class Swipe(
+        val merchant: String,
+        val country: String,
+        val amount: Money,
+        val day: LocalDate,
+    )
 
     // ---------------------------------------------------------------- how it is put together
 

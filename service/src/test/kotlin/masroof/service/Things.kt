@@ -30,14 +30,12 @@ import masroof.service.expense.Sight
 import masroof.service.money.DailyRates
 import masroof.service.session.Caller
 import masroof.service.session.Sessions
-import masroof.service.session.WorldMaker
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
-import org.koin.dsl.module
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.days
@@ -87,57 +85,40 @@ enum class Department(
     val id: Uuid get() = Uuid.parse("01a2a7ec-2200-7000-8000-000000000$end")
 }
 
-/** A world with one person for each role: the manager in one department with the employee, finance and the administrator in others. Nothing else. */
-object EmptyWorld : WorldMaker {
-    override fun fill(
-        worldId: Uuid,
-        role: Role,
-        now: Instant,
-    ): Uuid {
-        val manager = person(worldId, Role.manager, Department.strategy, null, now)
-        val others =
-            mapOf(Role.employee to Department.strategy, Role.finance to Department.finance, Role.admin to Department.people)
-                .mapValues { (each, department) -> person(worldId, each, department, manager, now) }
-        return (others + (Role.manager to manager)).getValue(role)
+/** One more person, in whichever world. */
+private fun person(
+    worldId: Uuid,
+    role: Role,
+    department: Department,
+    managerId: Uuid?,
+    now: Instant,
+    name: String = role.name.replaceFirstChar(Char::uppercase) + " " + Uuid.random().toString().take(4),
+): Uuid {
+    val id = Uuid.generateV7()
+    PersonTable.insert {
+        it[PersonTable.id] = id
+        it[PersonTable.worldId] = worldId
+        it[email] = "$id@seventhdune.example"
+        it[PersonTable.name] = name
+        it[nameAr] = "شخص"
+        it[jobTitle] = "Somebody"
+        it[jobTitleAr] = "شخص ما"
+        it[PersonTable.role] = role
+        it[grade] = Grade.consultant
+        it[departmentId] = department.id
+        it[PersonTable.managerId] = managerId
+        it[iban] = "AE070331234567890123456"
+        it[createdAt] = now
     }
-
-    fun person(
-        worldId: Uuid,
-        role: Role,
-        department: Department,
-        managerId: Uuid?,
-        now: Instant,
-        name: String = role.name.replaceFirstChar(Char::uppercase) + " " + Uuid.random().toString().take(4),
-    ): Uuid {
-        val id = Uuid.generateV7()
-        PersonTable.insert {
-            it[PersonTable.id] = id
-            it[PersonTable.worldId] = worldId
-            it[email] = "$id@seventhdune.example"
-            it[PersonTable.name] = name
-            it[nameAr] = "شخص"
-            it[jobTitle] = "Somebody"
-            it[jobTitleAr] = "شخص ما"
-            it[PersonTable.role] = role
-            it[grade] = Grade.consultant
-            it[departmentId] = department.id
-            it[PersonTable.managerId] = managerId
-            it[iban] = "AE070331234567890123456"
-            it[createdAt] = now
-        }
-        return id
-    }
+    return id
 }
-
-/** For `service(store, replacements = emptyWorlds) { }`. */
-val emptyWorlds = module { single<WorldMaker> { EmptyWorld } }
 
 /** Somebody of the company that all visitors see. */
 suspend fun ServiceScope.colleagueOfAll(
     role: Role = Role.employee,
     department: Department = Department.strategy,
     managerId: Uuid? = null,
-): Uuid = store.write { EmptyWorld.person(COMPANY_WORLD, role, department, managerId, clock.now()) }
+): Uuid = store.write { person(COMPANY_WORLD, role, department, managerId, clock.now()) }
 
 /** This person with a device of their own, whatever world they belong to. */
 suspend fun ServiceScope.signedIn(personId: Uuid): Visitor {
@@ -328,7 +309,7 @@ private fun managerOf(
                 PersonTable.worldId eq row[PersonTable.worldId]
             }.map { it[PersonTable.id] }
     return row[PersonTable.managerId] ?: colleagues.firstOrNull { it != personId }
-        ?: EmptyWorld.person(row[PersonTable.worldId], Role.manager, Department.strategy, managerId = null, now)
+        ?: person(row[PersonTable.worldId], Role.manager, Department.strategy, managerId = null, now)
 }
 
 private fun worldOf(personId: Uuid): Uuid =

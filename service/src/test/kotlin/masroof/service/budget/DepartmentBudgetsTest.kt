@@ -39,7 +39,6 @@ import masroof.service.db.ActivityTable
 import masroof.service.db.BudgetTable
 import masroof.service.db.COMPANY_WORLD
 import masroof.service.db.ClaimTable
-import masroof.service.emptyWorlds
 import masroof.service.paid
 import masroof.service.service
 import masroof.service.spent
@@ -84,7 +83,7 @@ class DepartmentBudgetsTest :
     StringSpec({
         "every line counts once, whatever it is paid with: added up by hand" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     val karim = meera.colleague(Role.employee)
                     val card = card(karim.id)
@@ -173,7 +172,7 @@ class DepartmentBudgetsTest :
 
         "a manager sees their department, finance all of them, an employee none" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val karim = visitor(Role.employee)
                     val noura = karim.colleague(Role.manager)
                     paid(card(karim.id), aed("100.00"))
@@ -198,7 +197,7 @@ class DepartmentBudgetsTest :
 
         "a budget is set for one month or for a year, and in the demo only for oneself" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     companyBudget(Department.strategy, "2026-12", aed("1000.00"))
                     companyBudget(Department.strategy, "2027-01", aed("1200.00"))
                     companyBudget(Department.technology, "2026-12", aed("500.00"))
@@ -254,7 +253,7 @@ class DepartmentBudgetsTest :
 
         "a budget that cannot be is refused" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     meera.set(usd("9.00"), null).problem.errors shouldBe
                         listOf(FieldProblem("amount.currency", FieldProblemCode.not_allowed))
@@ -271,7 +270,7 @@ class DepartmentBudgetsTest :
 
         "two people who set the same budget at the same moment: one of them reads it again" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     val tomas = meera.colleague(Role.admin)
                     val replies =
@@ -285,7 +284,7 @@ class DepartmentBudgetsTest :
 
         "the forecast knows only what was known at the time" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val meera = visitor(Role.finance)
                     val karim = meera.colleague(Role.employee)
                     val card = card(karim.id)

@@ -124,14 +124,9 @@ object ReadingQueue {
             .where { ReceiptTable.state inList states }
             .orderBy(ReceiptTable.queuedAt, SortOrder.ASC)
             .limit(50)
-            .mapNotNull {
-                if (it[ReceiptTable.state] ==
-                    ReadingState.waiting
-                ) {
-                    it[ReceiptTable.queuedAt]
-                } else {
-                    it[ReceiptTable.leaseUntil]
-                }
+            .mapNotNull { row ->
+                val waits = row[ReceiptTable.state] == ReadingState.waiting
+                if (waits) row[ReceiptTable.queuedAt] else row[ReceiptTable.leaseUntil]
             }.minOrNull()
     }
 }

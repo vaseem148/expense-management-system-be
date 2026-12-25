@@ -104,11 +104,7 @@ class ReceiptDoor(
 ) {
     suspend fun upload(request: Request): Answer =
         with(request) {
-            limits.count(
-                "receipts ${caller.id}",
-                most = if (caller.isVisitor) MOST_OF_A_VISITOR else MOST_OF_A_PERSON,
-                every = 1.days,
-            )
+            countReading()
             val upload = Upload.of(call)
             val me = sight()
             // Sent again, because the answer was lost on the way: nothing has to be looked at a second time.
@@ -124,11 +120,7 @@ class ReceiptDoor(
 
     suspend fun takeSample(request: Request): Answer =
         with(request) {
-            limits.count(
-                "receipts ${caller.id}",
-                most = if (caller.isVisitor) MOST_OF_A_VISITOR else MOST_OF_A_PERSON,
-                every = 1.days,
-            )
+            countReading()
             val wanted = body<SampleRequest>()
             val me = sight()
             store.read { receipts.known(this, me, wanted.id) }?.let { return ok(it) }
@@ -185,6 +177,7 @@ class ReceiptDoor(
     }
 
     suspend fun readAgain(request: Request): Answer {
+        request.countReading()
         val answer = request.once { accepted(receipts.readAgain(this, request.sight(), request.pathId)) }
         desk.wake()
         return answer
@@ -220,6 +213,14 @@ class ReceiptDoor(
     private val FileType.contentType: ContentType get() = ContentType.parse(mediaType)
 
     private fun Request.sight() = Sight(caller.id, caller.worldId, caller.role)
+
+    /** Nothing here is as much work as reading, and everybody waits in the same queue. So a second reading counts like a new receipt. */
+    private suspend fun Request.countReading() =
+        limits.count(
+            "receipts ${caller.id}",
+            most = if (caller.isVisitor) MOST_OF_A_VISITOR else MOST_OF_A_PERSON,
+            every = 1.days,
+        )
 
     private companion object {
         /** A visitor tries things out; nobody has more receipts than this in a day. */

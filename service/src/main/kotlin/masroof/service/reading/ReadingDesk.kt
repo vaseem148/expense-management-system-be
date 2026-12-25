@@ -3,7 +3,9 @@ package masroof.service.reading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import masroof.service.db.Store
@@ -37,17 +39,31 @@ class ReadingDesk(
     }
 
     /** Runs as long as the server does. */
-    suspend fun run() {
-        while (true) {
-            try {
-                if (!readNext()) waitForWork()
-            } catch (stop: CancellationException) {
-                throw stop
-            } catch (trouble: Exception) {
-                // The database may be away for a moment. The queue is in there, nothing is lost.
-                log.warn("The receipts that wait cannot be read now: {}", trouble.toString())
-                delay(10.seconds)
+    suspend fun run(): Unit =
+        coroutineScope {
+            launch { getReady() }
+            while (true) {
+                try {
+                    if (!readNext()) waitForWork()
+                } catch (stop: CancellationException) {
+                    throw stop
+                } catch (trouble: Exception) {
+                    // The database may be away for a moment. The queue is in there, nothing is lost.
+                    log.warn("The receipts that wait cannot be read now: {}", trouble.toString())
+                    delay(10.seconds)
+                }
             }
+        }
+
+    /** Not at once: whoever has woken the server up wants to see a first page before anything else. */
+    private suspend fun getReady() {
+        delay(20.seconds)
+        try {
+            readings.warmUp()
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (broken: Throwable) {
+            log.error("Our own reader does not work on this machine, so no picture can be read", broken)
         }
     }
 
@@ -56,17 +72,14 @@ class ReadingDesk(
         val turn = store.write { takeTurn(clock.now()) } ?: return false
         try {
             val reading = readings.read(turn)
-            if (reading ==
-                null
-            ) {
-                store.write { giveUp(turn, clock.now(), forGood = true) }
-            } else {
-                store.write { finish(turn, reading) }
+            store.write {
+                if (reading == null) giveUp(turn, clock.now(), forGood = true) else finish(turn, reading)
             }
         } catch (stop: CancellationException) {
             withContext(NonCancellable) { withTimeoutOrNull(2.seconds) { store.write { handBack(turn, clock.now()) } } }
             throw stop
-        } catch (broken: Exception) {
+        } catch (broken: Throwable) {
+            // Also an error: where the recogniser cannot be loaded, a receipt fails, and the next one is still looked at.
             log.warn("Receipt {} could not be read, attempt {}", turn.receiptId, turn.attempt, broken)
             store.write { giveUp(turn, clock.now(), forGood = broken is RefusedFile) }
         }

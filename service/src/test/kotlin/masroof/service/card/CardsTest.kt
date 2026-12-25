@@ -2,6 +2,7 @@ package masroof.service.card
 
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
@@ -35,9 +36,9 @@ import masroof.service.card
 import masroof.service.claimed
 import masroof.service.colleagueOfAll
 import masroof.service.db.PersonTable
-import masroof.service.emptyWorlds
 import masroof.service.paid
 import masroof.service.service
+import masroof.service.signedIn
 import masroof.service.spent
 import masroof.service.usd
 import org.jetbrains.exposed.v1.core.eq
@@ -68,7 +69,7 @@ class CardsTest :
         afterSpec { store.close() }
 
         "a card shows this month with fees and what has no receipt yet" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val card = card(karim.id)
                 paid(card, usd("100.00"), merchant = "CLOUDNEST.IO", billed = aed("371.20"), fee = aed("7.42"))
@@ -98,7 +99,7 @@ class CardsTest :
         }
 
         "each filter keeps what it says and nothing else" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val visa = card(karim.id)
                 val second = card(karim.id)
@@ -119,7 +120,7 @@ class CardsTest :
                 karim.ids("from=2026-12-20&to=2026-12-22") shouldContainExactly listOf(taxi, hotel)
                 karim.ids("q=marina%20htl") shouldContainExactly listOf(hotel)
                 karim.ids("q=100%25_") shouldContainExactly listOf(private)
-                karim.ids("q=karim").shouldBeEmpty()
+                karim.ids("q=zebra").shouldBeEmpty()
                 val page = karim.payments("q=marina&limit=1")
                 page.total shouldBe 1
                 page.open.count shouldBe 2
@@ -129,7 +130,7 @@ class CardsTest :
         }
 
         "everybody sees the cards that concern them" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val noura = karim.colleague(Role.manager)
                 val meera = karim.colleague(Role.finance)
@@ -179,8 +180,31 @@ class CardsTest :
             }
         }
 
+        "in the lists of what is to be done the own things come before those that one can only look at" {
+            service(store) {
+                val meera = visitor(Role.finance)
+                val own = card(meera.colleague(Role.employee).id)
+                val sara = colleagueOfAll()
+                val shared = paid(card(sara), aed("11.11"), merchant = "OWN FIRST", on = "2026-12-22")
+                val old = paid(own, aed("22.22"), merchant = "OWN FIRST", on = "2026-12-01")
+                val new = paid(own, aed("33.33"), merchant = "OWN FIRST", on = "2026-12-02")
+                val all = "scope=company&q=own%20first"
+                meera.ids("$all&state=open") shouldContainExactly listOf(new, old, shared)
+                meera.ids("$all&suggested=false") shouldContainExactly listOf(new, old, shared)
+                meera.ids(all) shouldContainExactly listOf(shared, new, old)
+
+                signedIn(sara).act(shared, TransactionAction.private).status shouldBe 200
+                meera.colleague(Role.employee).act(old, TransactionAction.private).status shouldBe 200
+                val owed = meera.repayments("state=open").items.map { it.transactionId }
+                owed.first() shouldBe old
+                owed shouldContain shared
+                // The company is the same for all tests in here.
+                signedIn(sara).act(shared, TransactionAction.not_private).status shouldBe 200
+            }
+        }
+
         "the shared company is there to look at" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val meera = visitor(Role.finance)
                 val sara = colleagueOfAll()
                 val payment = paid(card(sara), aed("184.00"))
@@ -194,7 +218,7 @@ class CardsTest :
         }
 
         "what somebody has not handed in stays with them" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val meera = karim.colleague(Role.finance)
                 val card = card(karim.id)
@@ -238,7 +262,7 @@ class CardsTest :
         }
 
         "one receipt goes to one payment, also when two people press at the same moment" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val meera = karim.colleague(Role.finance)
                 val card = card(karim.id)
@@ -260,7 +284,7 @@ class CardsTest :
         }
 
         "a request that does not fit is told why" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val noura = karim.colleague(Role.manager)
                 val card = card(karim.id)
@@ -291,7 +315,7 @@ class CardsTest :
         }
 
         "the same request twice does one thing" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val payment = paid(card(karim.id), aed("184.00"))
                 val key = Uuid.random()
@@ -305,7 +329,7 @@ class CardsTest :
         }
 
         "a private payment is owed with its fee until it is paid back, let go or was not private after all" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val meera = karim.colleague(Role.finance)
                 val card = card(karim.id)
@@ -350,7 +374,7 @@ class CardsTest :
         }
 
         "nobody lets the own debt go, and only finance settles" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val meera = visitor(Role.finance)
                 val karim = meera.colleague(Role.employee)
                 val noura = meera.colleague(Role.manager)

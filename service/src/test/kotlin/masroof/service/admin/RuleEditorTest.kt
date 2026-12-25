@@ -30,7 +30,6 @@ import masroof.service.api.ProblemCode
 import masroof.service.api.RuleList
 import masroof.service.api.RuleUpdate
 import masroof.service.api.RuleView
-import masroof.service.emptyWorlds
 import masroof.service.expense
 import masroof.service.service
 import masroof.service.spent
@@ -51,7 +50,7 @@ class RuleEditorTest :
     StringSpec({
         "everybody reads the rules, an administrator changes them for the own world" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
                     val karim = tomas.colleague(Role.employee)
                     karim
@@ -94,7 +93,7 @@ class RuleEditorTest :
 
         "a changed rule speaks at once about what is still open" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
                     val karim = tomas.colleague(Role.employee)
                     val lunch = spent(karim.id, aed("40.00"), paidWith = PaidWith.own_money)
@@ -113,7 +112,7 @@ class RuleEditorTest :
 
         "settings are those of the rule, all of them and no others" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
 
                     suspend fun problems(
@@ -144,7 +143,7 @@ class RuleEditorTest :
 
         "two administrators at the same moment: one of them reads it again" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
                     val rule = tomas.rule(RuleCode.too_old)
                     val replies =

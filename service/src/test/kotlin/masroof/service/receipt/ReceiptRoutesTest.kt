@@ -283,6 +283,18 @@ class ReceiptRoutesTest :
             }
         }
 
+        "sixty readings in a day are enough for a visitor, and reading again is one of them" {
+            service(store) {
+                val karim = visitor(Role.employee)
+                val id = Uuid.random()
+                karim.post("/receipts/sample", SampleRequest(id, SampleId.karak)).status shouldBe 202
+                repeat(59) { karim.post("/receipts/$id/read", "").status shouldBe 202 }
+                karim.post("/receipts/$id/read", "").problem.code shouldBe ProblemCode.too_many_requests
+                karim.post("/receipts/sample", SampleRequest(Uuid.random(), SampleId.taxi)).problem.code shouldBe
+                    ProblemCode.too_many_requests
+            }
+        }
+
         "receipts of the shared company are drawn when somebody looks" {
             service(store) {
                 val finance = visitor(Role.finance)

@@ -60,11 +60,8 @@ internal class Upload(
                         }
 
                         name in listOf("id", "capturedAt") && part is PartData.FormItem -> {
-                            if (part.value.length >
-                                FIELD_LENGTH
-                            ) {
-                                problems += FieldProblem(name, FieldProblemCode.too_long, FIELD_LENGTH.toLong())
-                            }
+                            val isLong = part.value.length > FIELD_LENGTH
+                            if (isLong) problems += FieldProblem(name, FieldProblemCode.too_long, FIELD_LENGTH.toLong())
                             if (fields.put(name, part.value) != null) problems += FieldProblem(name, FieldProblemCode.too_many, 1)
                         }
 

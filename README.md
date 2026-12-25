@@ -68,7 +68,7 @@ flowchart LR
 
 ## Quick start
 
-A JDK 25 is all it needs, on Windows or Linux. Gradle comes with the repository and fetches the rest, PostgreSQL too.
+A JDK 25 is all it needs, on Windows, Linux or a Mac. Gradle comes with the repository and fetches the rest, PostgreSQL too.
 
 ```bash
 git clone https://github.com/vaseem148/expense-management-system-be && cd expense-management-system-be
@@ -96,7 +96,8 @@ does not answer, our own reader goes on. The demo does not use it.
 slept for four days writes those four days when it wakes. Every step of the story is taken by the same rules, the same matching and the same way of a claim that everybody else has to use.
 
 **A visitor chooses a door** (employee, manager, finance, administrator) and gets a small world with a few colleagues ([`SmallWorld`](core/src/main/kotlin/masroof/core/demo/SmallWorld.kt)), in which every page has something to do from the first
-moment on. The colleagues answer by themselves: a claim that is handed in is decided after half a minute, on the way that everybody has to take. What a visitor does there, nobody else sees. The big company around it can be looked at and not be changed: it answers `demo_shared`.
+moment on. The colleagues answer by themselves: a claim that is handed in is decided after half a minute, on the way that everybody has to take. Who only looks sees life as well ([`VisitorLife`](service/src/main/kotlin/masroof/service/demo/VisitorLife.kt)): after a minute the own card is used somewhere,
+then colleagues hand something in and decide what has waited longest, and the bank pays. What a visitor does there, nobody else sees, and after two days all of it is deleted. The big company around it can be looked at and not be changed: it answers `demo_shared`.
 
 ## Reading
 
@@ -187,8 +188,11 @@ On a laptop that had other work to do, with PostgreSQL on the same computer and 
 | A visitor's own world | 0.15 seconds |
 | Start page, claims (employee) and inbox (manager) | 16, 10 and 15 ms |
 | VAT quarter with 412 lines, 1,257 card payments, budgets of six departments with their forecasts (finance) | 35, 63 and 98 ms |
+| The same page again when nothing is new | 5 to 15 ms |
 
 The times of pages are the middle of 20 requests.
+
+An open page asks every few seconds whether something is new. The answer is nearly always no, and the server knows it without working: PostgreSQL says with one number (`pg_current_snapshot`) whether anybody has written anything since.
 
 ## Security
 
@@ -199,7 +203,7 @@ The times of pages are the middle of 20 requests.
 - **Every request is checked against the contract:** unknown fields, wrong types and too much of anything are refused before any code sees them.
 - **The same key, one effect:** a POST that decides or pays carries an `Idempotency-Key`; the answer is stored in the same transaction as the effect, so a lost answer can be asked for again without paying twice.
 - **Files** are what their first bytes say, not what their name says. Pictures lose place, time and camera before they are stored.
-- **Limits** for each person and each address: attempts to sign in, new visitors and receipts of a day are counted in the database.
+- **Limits** for each person and each address: attempts to sign in and new visitors are counted in the database, everything else in memory.
 - **Logs** hold ids and codes, never names, amounts or what somebody searched for.
 
 ## Tests

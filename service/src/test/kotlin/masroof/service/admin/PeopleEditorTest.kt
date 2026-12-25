@@ -33,7 +33,6 @@ import masroof.service.api.SignIn
 import masroof.service.colleagueOfAll
 import masroof.service.db.IdempotentRequestTable
 import masroof.service.db.PersonTable
-import masroof.service.emptyWorlds
 import masroof.service.service
 import masroof.service.signedIn
 import org.jetbrains.exposed.v1.core.eq
@@ -82,7 +81,7 @@ class PeopleEditorTest :
     StringSpec({
         "each filter keeps what it says" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
                     val meera = tomas.colleague(Role.finance)
                     val shared = colleagueOfAll(Role.manager, Department.technology)
@@ -127,7 +126,7 @@ class PeopleEditorTest :
 
         "somebody new in the demo has no password, in a real company one that is shown once and stored nowhere" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     visitor(Role.admin)
                         .post("/people", somebody())
                         .body<CreatedPerson>()
@@ -166,7 +165,7 @@ class PeopleEditorTest :
 
         "a person who cannot be is refused" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val shared = colleagueOfAll(Role.manager)
                     val tomas = visitor(Role.admin)
                     val karim = tomas.colleague(Role.employee)
@@ -198,7 +197,7 @@ class PeopleEditorTest :
 
         "a change holds with the next request of that person" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
                     val meera = tomas.colleague(Role.finance)
                     meera.get("/payments").status shouldBe 200
@@ -220,7 +219,7 @@ class PeopleEditorTest :
 
         "the IBAN stays, changes or goes, as asked" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
                     val sara = tomas.add(somebody())
                     tomas.save(sara) { it.copy(grade = Grade.consultant) }.body<Person>().ibanEnd shouldBe "3456"
@@ -236,7 +235,7 @@ class PeopleEditorTest :
 
         "whoever leaves hands their people over, and managers never go round in a circle" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
                     val noura = tomas.personOf(tomas.colleague(Role.manager).id)
                     val layla = tomas.add(somebody("layla@b.example", noura.id, Role.manager, "Layla"))
@@ -275,7 +274,7 @@ class PeopleEditorTest :
 
         "there is always an administrator, also when two of them step down at the same moment" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val tomas = visitor(Role.admin)
                     val alone = tomas.personOf(tomas.id)
                     tomas.save(alone) { it.copy(role = Role.finance) }.problem.code shouldBe ProblemCode.last_admin
@@ -297,7 +296,7 @@ class PeopleEditorTest :
 
         "the people of the shared company and of other visitors stay as they are" {
             TestDatabase.create().use { store ->
-                service(store, replacements = emptyWorlds) {
+                service(store) {
                     val shared = colleagueOfAll()
                     val tomas = visitor(Role.admin)
                     tomas.save(tomas.personOf(shared)) { it.copy(role = Role.admin) }.problem.code shouldBe

@@ -29,7 +29,6 @@ import masroof.service.db.CardTransactionTable
 import masroof.service.db.MatchCandidateTable
 import masroof.service.db.RefusedPairTable
 import masroof.service.deleted
-import masroof.service.emptyWorlds
 import masroof.service.expense
 import masroof.service.paid
 import masroof.service.service
@@ -65,7 +64,7 @@ class CardMatchingTest :
         afterSpec { store.close() }
 
         "a payment and its receipt find each other, whichever comes first" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val card = card(karim.id)
                 val lunch = paid(card, aed("184.00"))
@@ -92,7 +91,7 @@ class CardMatchingTest :
         }
 
         "own money is only suggested, and a person makes the company's card of it" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val payment = paid(card(karim.id), aed("184.00"))
                 val receipt = spent(karim.id, aed("184.00"), paidWith = PaidWith.own_money, inCash = true)
@@ -121,7 +120,7 @@ class CardMatchingTest :
         }
 
         "what somebody approves at this moment does not become another expense" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val payment = paid(card(karim.id), aed("184.00"))
                 val own = spent(karim.id, aed("184.00"), paidWith = PaidWith.own_money)
@@ -138,7 +137,7 @@ class CardMatchingTest :
         }
 
         "a pair that was taken apart never comes back by itself, only by hand" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val payment = paid(card(karim.id), aed("184.00"))
                 val receipt = spent(karim.id, aed("184.00"))
@@ -169,7 +168,7 @@ class CardMatchingTest :
         }
 
         "\"not this one\" brings the next candidate forward" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val payment = paid(card(karim.id), aed("184.00"))
                 val one = spent(karim.id, aed("184.00"), paidWith = PaidWith.own_money)
@@ -193,7 +192,7 @@ class CardMatchingTest :
         }
 
         "two that look the same are not decided by the program" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val card = card(karim.id)
                 spent(karim.id, aed("25.00"), merchant = "Karak House")
@@ -211,7 +210,7 @@ class CardMatchingTest :
         }
 
         "a receipt that changes is looked at again: what the program did may come apart, what a person did stays" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 val karim = visitor(Role.employee)
                 val card = card(karim.id)
                 val lunch = paid(card, aed("184.00"))
@@ -248,7 +247,7 @@ class CardMatchingTest :
         }
 
         "whatever happens in whatever order, every payment has one receipt at most and no refused pair comes back" {
-            service(store, replacements = emptyWorlds) {
+            service(store) {
                 for (seed in 1..6) {
                     val dice = Random(seed)
                     val karim = visitor(Role.employee)

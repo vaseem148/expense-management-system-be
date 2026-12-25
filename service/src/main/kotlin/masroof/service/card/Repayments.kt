@@ -23,6 +23,7 @@ import masroof.service.db.RepaymentOpenView
 import masroof.service.db.RepaymentPartTable
 import masroof.service.db.RepaymentTable
 import masroof.service.db.lockPeople
+import masroof.service.db.ownFirst
 import masroof.service.http.checkVersion
 import masroof.service.http.invalid
 import masroof.service.http.refuse
@@ -62,9 +63,11 @@ class Repayments(
         val sight = viewer.maySeeRepayments()
         val matching = everything.select(columns).where { sight and has(state) }
         val total = matching.copy().count().toInt()
+        val toDo = listOf(ownFirst(RepaymentTable.worldId, viewer.worldId)).filter { state == RepaymentState.open }
+        val newestFirst = listOf(CardTransactionTable.happenedOn to SortOrder.DESC, RepaymentTable.id to SortOrder.DESC)
         val items =
             matching
-                .orderBy(CardTransactionTable.happenedOn to SortOrder.DESC, RepaymentTable.id to SortOrder.DESC)
+                .orderBy(*(toDo + newestFirst).toTypedArray())
                 .limit(limit)
                 .offset((page - 1L) * limit)
                 .map { it.repayment(viewer) }

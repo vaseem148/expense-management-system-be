@@ -11,8 +11,8 @@ COPY devdb/build.gradle.kts devdb/
 RUN ./gradlew --no-daemon -q :service:installDist
 COPY core/src/main core/src/main
 COPY service/src/main service/src/main
-# The program that reads the receipts comes along for Windows too; nobody needs that here.
-RUN ./gradlew --no-daemon -q :service:installDist && rm service/build/install/masroof/lib/*-windows-x86_64.jar
+# The program that reads the receipts comes along for Windows and Mac too; nobody needs that here.
+RUN ./gradlew --no-daemon -q :service:installDist && cd service/build/install/masroof/lib && rm ./*-windows-*.jar ./*-macosx-*.jar
 # Tesseract lies inside of its library. It is unpacked here, and an image on which it does not run is never finished.
 COPY scripts/UnpackTesseract.java scripts/
 RUN java --enable-native-access=ALL-UNNAMED -Dorg.bytedeco.javacpp.cachedir=/natives \
